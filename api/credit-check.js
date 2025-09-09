@@ -1,16 +1,15 @@
 // api/credit-check.js
-import fetch from "node-fetch";
-
 export default async function handler(req, res) {
-  if (req.method !== "POST")
-    return res
-      .status(405)
-      .json({ success: false, message: "Method not allowed" });
+  if (req.method !== "POST") {
+    res.status(405).json({ success: false, message: "Method not allowed" });
+    return;
+  }
 
   try {
-    const { name, mobile, pan, consent } = req.body || {};
+    const body = req.body || {};
+    const { name, mobile, pan, consent } = body;
 
-    // server-side validation
+    // basic server-side validation
     const errors = {};
     if (!name || String(name).trim().length < 2) errors.name = "Name required";
     if (!/^[6-9]\d{9}$/.test(String(mobile)))
@@ -41,6 +40,7 @@ export default async function handler(req, res) {
       pan: String(pan).toUpperCase(),
     };
 
+    // Use global fetch (Node 18+ on Vercel supports this)
     const providerResp = await fetch(SUREPASS_URL, {
       method: "POST",
       headers: {
@@ -52,12 +52,14 @@ export default async function handler(req, res) {
 
     const status = providerResp.status;
     const json = await providerResp.json().catch(() => null);
+
     if (!providerResp.ok) {
       return res
         .status(status)
         .json({
           success: false,
           message: json?.message || json?.error?.message || "Provider error",
+          provider_status: status,
         });
     }
 
